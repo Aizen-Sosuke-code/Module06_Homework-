@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+
+namespace Module06_Homework
+{
+    // ============================================================
+    // ======================= STRATEGY ===========================
+    // ============================================================
+
+    public interface IPaymentStrategy
+    {
+        void Pay(decimal amount);
+    }
+
+    // --- Strategy 1: Bank Card ---
+    public class CreditCardPayment : IPaymentStrategy
+    {
+        public void Pay(decimal amount)
+        {
+            Console.WriteLine($"Оплата {amount} тг банковской картой выполнена.");
+        }
+    }
+
+    // --- Strategy 2: PayPal ---
+    public class PayPalPayment : IPaymentStrategy
+    {
+        public void Pay(decimal amount)
+        {
+            Console.WriteLine($"Оплата {amount} тг через PayPal выполнена.");
+        }
+    }
+
+    // --- Strategy 3: Crypto ---
+    public class CryptoPayment : IPaymentStrategy
+    {
+        public void Pay(decimal amount)
+        {
+            Console.WriteLine($"Оплата {amount} тг криптовалютой выполнена.");
+        }
+    }
+
+    // --- Context ---
+    public class PaymentContext
+    {
+        private IPaymentStrategy _strategy;
+
+        public void SetStrategy(IPaymentStrategy strategy)
+        {
+            _strategy = strategy;
+        }
+
+        public void ExecutePayment(decimal amount)
+        {
+            if (_strategy == null)
+            {
+                Console.WriteLine("Стратегия оплаты не выбрана!");
+                return;
+            }
+
+            _strategy.Pay(amount);
+        }
+    }
+
+    // ============================================================
+    // ======================= OBSERVER ===========================
+    // ============================================================
+
+    public interface IObserver
+    {
+        void Update(string currency, decimal rate);
+    }
+
+    public interface ISubject
+    {
+        void Attach(IObserver observer);
+        void Detach(IObserver observer);
+        void Notify(string currency, decimal rate);
+    }
+
+    // --- Subject ---
+    public class CurrencyExchange : ISubject
+    {
+        private List<IObserver> observers = new();
+        private Dictionary<string, decimal> rates = new();
+
+        public void Attach(IObserver observer)
+        {
+            observers.Add(observer);
+        }
+
+        public void Detach(IObserver observer)
+        {
+            observers.Remove(observer);
+        }
+
+        public void SetRate(string currency, decimal rate)
+        {
+            rates[currency] = rate;
+            Console.WriteLine($"\nКурс {currency} обновлён: {rate}");
+            Notify(currency, rate);
+        }
+
+        public void Notify(string currency, decimal rate)
+        {
+            foreach (var observer in observers)
+            {
+                observer.Update(currency, rate);
+            }
+        }
+    }
+
+    // --- Observer 1 ---
+    public class MobileApp : IObserver
+    {
+        public void Update(string currency, decimal rate)
+        {
+            Console.WriteLine($"[Mobile App] Новый курс {currency}: {rate}");
+        }
+    }
+
+    // --- Observer 2 ---
+    public class EmailNotifier : IObserver
+    {
+        public void Update(string currency, decimal rate)
+        {
+            Console.WriteLine($"[Email] Уведомление: {currency} = {rate}");
+        }
+    }
+
+    // --- Observer 3 ---
+    public class TradingBot : IObserver
+    {
+        public void Update(string currency, decimal rate)
+        {
+            if (rate > 500)
+                Console.WriteLine($"[Bot] Продаем {currency}");
+            else
+                Console.WriteLine($"[Bot] Покупаем {currency}");
+        }
+    }
+
+    // ============================================================
+    // ======================== CLIENT ============================
+    // ============================================================
+
+    class Program
+    {
+        static void Main()
+        {
+            while (true)
+            {
+                Console.WriteLine("\n=== МОДУЛЬ 06 ===");
+                Console.WriteLine("1 - Strategy (Оплата)");
+                Console.WriteLine("2 - Observer (Курс валют)");
+                Console.WriteLine("0 - Выход");
+                Console.Write("Выбор: ");
+
+                string choice = Console.ReadLine();
+
+                if (choice == "0") break;
+                if (choice == "1") RunPayment();
+                else if (choice == "2") RunCurrency();
+                else Console.WriteLine("Неверный выбор!");
+            }
+        }
+
+        static void RunPayment()
+        {
+            PaymentContext context = new PaymentContext();
+
+            Console.WriteLine("\nВыберите способ оплаты:");
+            Console.WriteLine("1 - Банковская карта");
+            Console.WriteLine("2 - PayPal");
+            Console.WriteLine("3 - Криптовалюта");
+
+            string choice = Console.ReadLine();
+
+            switch (choice)
+            {
+                case "1":
+                    context.SetStrategy(new CreditCardPayment());
+                    break;
+                case "2":
+                    context.SetStrategy(new PayPalPayment());
+                    break;
+                case "3":
+                    context.SetStrategy(new CryptoPayment());
+                    break;
+                default:
+                    Console.WriteLine("Ошибка выбора!");
+                    return;
+            }
+
+            Console.Write("Введите сумму: ");
+            decimal amount = decimal.Parse(Console.ReadLine());
+
+            context.ExecutePayment(amount);
+        }
+
+        static void RunCurrency()
+        {
+            CurrencyExchange exchange = new CurrencyExchange();
+
+            MobileApp app = new MobileApp();
+            EmailNotifier email = new EmailNotifier();
+            TradingBot bot = new TradingBot();
+
+            exchange.Attach(app);
+            exchange.Attach(email);
+            exchange.Attach(bot);
+
+            exchange.SetRate("USD", 510);
+            exchange.SetRate("EUR", 480);
+
+            exchange.Detach(email);
+
+            Console.WriteLine("\nEmail отписан.");
+            exchange.SetRate("USD", 520);
+        }
+    }
+}
